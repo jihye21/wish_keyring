@@ -758,6 +758,104 @@ document.addEventListener('mousemove', (e) => {
     updateKeyringEffect(offsetX, offsetY, isInside ? 13 : 18);
 });
 
+(function initMobileTiltAndShake() {
+    let count = 0;
+
+    // 기울기 감지
+    function handleTilt(e) {
+        if (e.gamma === null || e.beta === null) return;
+
+        if (count < 5) {
+            count++;
+            return;
+        }
+
+        const rawGamma = e.gamma;
+        const rawBeta = e.beta;
+        const angle = (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+        const baseTilt = 45;
+
+        let tiltX = rawGamma;
+        let tiltY = rawBeta - baseTilt;
+
+        if (angle === 90) {
+            tiltX = rawBeta;
+            tiltY = -rawGamma - baseTilt;
+        } else if (angle === -90 || angle === 270) {
+            tiltX = -rawBeta;
+            tiltY = rawGamma - baseTilt;
+        }
+
+        const maxTilt = 15;
+        tiltX = Math.max(-maxTilt, Math.min(maxTilt, tiltX));
+        tiltY = Math.max(-maxTilt, Math.min(maxTilt, tiltY));
+
+        const offsetX = tiltX / maxTilt;
+        const offsetY = tiltY / maxTilt;
+
+        if (typeof updateKeyringEffect === 'function') {
+            updateKeyringEffect(offsetX, offsetY, 15);
+        }
+
+        if (typeof engine !== 'undefined' && engine && engine.world) {
+            engine.world.gravity.x = offsetX * 1.2;
+            engine.world.gravity.y = offsetY * 1.2;
+
+            if (typeof Matter !== 'undefined' && Matter.Composite && Matter.Sleeping) {
+                Matter.Composite.allBodies(engine.world).forEach(body => {
+                    if (!body.isStatic) Matter.Sleeping.set(body, false);
+                });
+            }
+        }
+    }
+
+    // 흔들기 감지 
+    let lastShakeTime = 0;
+    const SHAKE_THRESHOLD = 15; // 흔들기 민감도
+    const SHAKE_COOLDOWN = 250; // 연속 흔들림 간격 (0.25초)
+
+    function handleShake(e) {
+        const acc = e.acceleration || e.accelerationIncludingGravity;
+        if (!acc || acc.x === null) return;
+
+        // 가속도 계산
+        const totalForce = Math.hypot(acc.x || 0, acc.y || 0, acc.z || 0);
+        const now = Date.now();
+
+        // 임계값을 넘었을 때 물리 객체에 순간 충격 가하기
+        if (totalForce > SHAKE_THRESHOLD && (now - lastShakeTime) > SHAKE_COOLDOWN) {
+            lastShakeTime = now;
+
+            if (typeof engine !== 'undefined' && engine && typeof Matter !== 'undefined') {
+                const bodies = Matter.Composite.allBodies(engine.world);
+                const power = Math.min(totalForce / 20, 2.5); // 흔든 세기에 비례한 힘 제한
+
+                bodies.forEach(body => {
+                    if (!body.isStatic) {
+                        Matter.Sleeping.set(body, false);
+
+                        // 좌우 랜덤 + 위쪽으로 튀어 오르는 힘 적용
+                        const forceX = (Math.random() - 0.5) * 0.08 * power * body.mass;
+                        const forceY = (-Math.random() * 0.08 - 0.04) * power * body.mass;
+
+                        Matter.Body.applyForce(body, body.position, { x: forceX, y: forceY });
+                    }
+                });
+            }
+        }
+    }
+
+    window.addEventListener('deviceorientation', handleTilt);
+    window.addEventListener('deviceorientationabsolute', handleTilt);
+    window.addEventListener('devicemotion', handleShake);
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+            count = 0;
+        }
+    });
+})();
+
 // 모바일 기울기 이벤트 (시각 효과 + 물리 엔진 중력 단일 제어)
 window.addEventListener('deviceorientation', (event) => {
     if (sensorCount < STABILIZE_THRESHOLD) {
