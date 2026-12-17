@@ -94,6 +94,7 @@ Composite.add(engine.world, mouseConstraint);
 Render.run(render);
 Runner.run(Runner.create(), engine);
 
+/*
 // 휴대폰 움직임 감지
 if (window.DeviceMotionEvent) {
     window.addEventListener('devicemotion', (event) => {
@@ -106,6 +107,7 @@ if (window.DeviceMotionEvent) {
         engine.world.gravity.y = -y * 0.1;
     });
 }
+*/
 
 let totalAmount = 0;
 let selectedBody = null;
@@ -667,199 +669,16 @@ window.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-//휴대폰 기울기 이벤트
-let sensorCount = 0;
-const STABILIZE_THRESHOLD = 5;
-
-function getScreenAngle(){
-    if(window.screen && window.screen.orientation){
-        return window.screen.orientation.angle;
-    }
-    return window.orientation || 0;
-}
-
-window.addEventListener('deviceorientation', (event) => {
-    if(sensorCount < STABILIZE_THRESHOLD) {
-        sensorCount++;
-        return;
-    }
-
-    let beta = event.gamma || 0; 
-    let gamma = event.beta || 0;
-
-    const screenAngle = getScreenAngle();
-    let adjustedBeta = beta;
-    let adjustedGamma = gamma;
-
-    if(screenAngle === 90) {
-        adjustedBeta = - gamma;
-        adjustedGamma = beta;
-    } else if (screenAngle === -90 || screenAngle === 270) {
-        adjustedBeta = gamma;
-        adjustedGamma = -gamma;
-    }
-
-    const baseTilt = 45;
-    let tiltX = adjustedBeta - baseTilt;
-    let tiltY = adjustedGamma;
-
-    tiltX = Math.max(-30, Math.min(30, tiltX));
-    tiltY = Math.max(-30, Math.min(30, tiltY));
-
-    const offsetX = tiltX / 30;
-    const offsetY = tiltY / 30;
-
-    const hlX = 35 + (offsetX * 30);
-    const hlY = 30 + (offsetY * 30);
-    const sideX = -offsetX * 20;
-    const sideY = -offsetY * 20;
-    
-    const angle = Math.atan2(offsetY, offsetX);
-    const distance = Math.min(1, Math.hypot(offsetX, offsetY));
-
-    const shadowX = (-Math.cos(angle) * distance * 20).toFixed(2);
-    const shadowY = (-Math.sin(angle) * distance * 20).toFixed(2);
-    const antiShadowX = (-shadowX * 0.6).toFixed(2);
-    const antiShadowY = (-shadowY * 0.6).toFixed(2);
-
-    keyringRotation.x = (-offsetY * 15).toFixed(2);
-    keyringRotation.y = (offsetX * 15).toFixed(2);
-
-    const tiltAmount = Math.min(
-        1,
-        Math.hypot(offsetX, offsetY)
-    );
-
-    keyringRotation.scale =
-        (1 + tiltAmount * 0.015).toFixed(3);
-
-
-    const keyringBox = document.getElementById('keyring-box');
-    if(!keyringBox) return;
-
-        const style =
-        getComputedStyle(keyringBox);
-
-        const highlightColor =
-            style.getPropertyValue('--highlight-color').trim()
-            || "rgba(255,255,255,.95)";
-
-        const highlightSoft =
-            style.getPropertyValue('--highlight-soft').trim()
-            || "rgba(255,255,255,.35)";
-
-        const shadowColor =
-            style.getPropertyValue('--shadow-color').trim()
-            || "rgba(0,0,0,.22)";
-
-        const shadowLight =
-            style.getPropertyValue('--shadow-light').trim()
-            || "rgba(255,255,255,.6)";
-
-        const highlight =
-            document.getElementById(
-                "keyring-highlight"
-            );
-
-        if(highlight){
-
-            highlight.style.backgroundImage = `
-                radial-gradient(
-                    circle at
-                    ${hlX}%
-                    ${hlY}%,
-                    ${highlightColor},
-                    ${highlightSoft} 35%,
-                    transparent 70%
-                )
-            `;
-        }
-
-        const shadowLayer =
-            document.getElementById(
-                "keyring-shadow"
-            );
-
-        if(shadowLayer){
-
-            shadowLayer.style.boxShadow = `
-
-                inset ${shadowX}px ${shadowY}px 30px
-                ${shadowColor},
-
-                inset ${antiShadowX}px ${antiShadowY}px 15px
-                ${shadowLight}
-
-            `;
-        }
-
-        const side =
-            document.getElementById(
-                "keyring-side"
-            );
-
-        if(side){
-            const moveX = (sideX * 0.3).toFixed(2);
-            const moveY = (sideY * 0.3).toFixed(2);
-
-            const edgeColor =
-                style.getPropertyValue('--edge-color')
-                || "rgba(0,0,0,.25)";
-
-
-            side.style.background = `
-                radial-gradient(
-                    circle at
-                    ${moveX}%
-                    ${moveY}%,
-                    transparent 40%,
-                    ${edgeColor} 100%
-                )
-            `;
-        }
-
-        keyringBox.style.transform = `
-            perspective(1000px)
-            rotateX(${keyringRotation.x}deg)
-            rotateY(${keyringRotation.y}deg)
-            scale(${keyringRotation.scale})
-        `;
-
-        if(typeof engine !== 'undefined' && engine){
-
-            engine.world.gravity.x =
-                tiltX / 30;
-
-            engine.world.gravity.y =
-                tiltY / 30;
-        }
-
-});
-
-// 마우스 기울기
-document.addEventListener('mousemove', (e) => {
+// 공통 렌더링 함수 (PC & 모바일)
+function updateKeyringEffect(offsetX, offsetY, rotationMultiplier = 15) {
     const keyringBox = document.getElementById('keyring-box');
     if (!keyringBox) return;
-
-    const rect = keyringBox.getBoundingClientRect();
-    
-    const x = (e.clientX / window.innerWidth) * 100;
-    const y = (e.clientY / window.innerHeight) * 100;
-
-    const boxCenterX = rect.left + rect.width / 2;
-    const boxCenterY = rect.top + rect.height / 2;
-
-    const maxRange = Math.max(rect.width, rect.height) * 1.5;
-
-    const offsetX = Math.max(-1, Math.min(1, (e.clientX - boxCenterX) / maxRange));
-    const offsetY = Math.max(-1, Math.min(1, (e.clientY - boxCenterY) /maxRange));
 
     const hlX = 50 + (offsetX * 20);
     const hlY = 50 + (offsetY * 20);
     const sideX = -offsetX * 20;
     const sideY = -offsetY * 20;
 
-    
     const angle = Math.atan2(offsetY, offsetX);
     const distance = Math.min(1, Math.hypot(offsetX, offsetY));
 
@@ -868,45 +687,21 @@ document.addEventListener('mousemove', (e) => {
     const antiShadowX = (-shadowX * 0.7).toFixed(2);
     const antiShadowY = (-shadowY * 0.7).toFixed(2);
 
-    const isInside = e.clientX >= rect.left && e.clientX <= rect.right &&
-                    e.clientY >= rect.top && e.clientY <= rect.bottom;
-    
-    keyringRotation.x = (isInside ? -offsetY * 13 : -offsetY * 18).toFixed(2);
-    keyringRotation.y = (isInside ? offsetX * 13 : offsetX * 18).toFixed(2);
-    const tiltAmount = Math.min(
-        1,
-        Math.hypot(offsetX, offsetY)
-    );
-
-    keyringRotation.scale =
-        (1 + tiltAmount * 0.015).toFixed(3);
+    keyringRotation.x = (-offsetY * rotationMultiplier).toFixed(2);
+    keyringRotation.y = (offsetX * rotationMultiplier).toFixed(2);
+    keyringRotation.scale = (1 + distance * 0.015).toFixed(3);
 
     const style = getComputedStyle(keyringBox);
-
-    const highlightColor =
-        style.getPropertyValue('--highlight-color').trim()
-        || "rgba(255,255,255,.95)";
-
-    const highlightSoft =
-        style.getPropertyValue('--highlight-soft').trim()
-        || "rgba(255,255,255,.35)";
-
-    const shadowColor =
-        style.getPropertyValue('--shadow-color').trim()
-        || "rgba(0,0,0,.22)";
-
-    const shadowLight =
-        style.getPropertyValue('--shadow-light').trim()
-        || "rgba(255,255,255,.6)";
+    const highlightColor = style.getPropertyValue('--highlight-color').trim() || "rgba(255,255,255,.95)";
+    const highlightSoft = style.getPropertyValue('--highlight-soft').trim() || "rgba(255,255,255,.35)";
+    const shadowColor = style.getPropertyValue('--shadow-color').trim() || "rgba(0,0,0,.22)";
+    const shadowLight = style.getPropertyValue('--shadow-light').trim() || "rgba(255,255,255,.6)";
 
     const highlight = document.getElementById("keyring-highlight");
-
-    if(highlight){
+    if (highlight) {
         highlight.style.backgroundImage = `
             radial-gradient(
-                circle at 
-                ${hlX}%
-                ${hlY}%,
+                circle at ${hlX}% ${hlY}%,
                 ${highlightColor},
                 ${highlightSoft} 35%,
                 transparent 70%
@@ -914,52 +709,99 @@ document.addEventListener('mousemove', (e) => {
         `;
     }
 
-    const shadowLayer =
-        document.getElementById("keyring-shadow");
-
-    if(shadowLayer){
+    const shadowLayer = document.getElementById("keyring-shadow");
+    if (shadowLayer) {
         shadowLayer.style.boxShadow = `
-
-            inset ${shadowX}px ${shadowY}px 30px
-            ${shadowColor},
-
-            inset ${antiShadowX}px ${antiShadowY}px 15px
-            ${shadowLight}
-
+            inset ${shadowX}px ${shadowY}px 30px ${shadowColor},
+            inset ${antiShadowX}px ${antiShadowY}px 15px ${shadowLight}
         `;
     }
 
-    const side =
-        document.getElementById(
-            "keyring-side"
-        );
-
-    if(side){
+    const side = document.getElementById("keyring-side");
+    if (side) {
         const moveX = (sideX * 0.3).toFixed(2);
         const moveY = (sideY * 0.3).toFixed(2);
-
-        const edgeColor =
-            style.getPropertyValue('--edge-color')
-            || "rgba(0,0,0,.25)";
-
-
+        const edgeColor = style.getPropertyValue('--edge-color') || "rgba(0,0,0,.25)";
         side.style.background = `
             radial-gradient(
-                circle at
-                ${moveX}%
-                ${moveY}%,
+                circle at ${moveX}% ${moveY}%,
                 transparent 40%,
                 ${edgeColor} 100%
             )
         `;
     }
 
-    keyringBox.style.transform = `perspective(1000px) 
-        rotateX(${keyringRotation.x}deg) 
-        rotateY(${keyringRotation.y}deg) 
+    keyringBox.style.transform = `
+        perspective(1000px)
+        rotateX(${keyringRotation.x}deg)
+        rotateY(${keyringRotation.y}deg)
         scale(${keyringRotation.scale})
     `;
+}
 
+// PC 마우스 이벤트
+document.addEventListener('mousemove', (e) => {
+    const keyringBox = document.getElementById('keyring-box');
+    if (!keyringBox) return;
+
+    const rect = keyringBox.getBoundingClientRect();
+    const boxCenterX = rect.left + rect.width / 2;
+    const boxCenterY = rect.top + rect.height / 2;
+    const maxRange = Math.max(rect.width, rect.height) * 1.5;
+
+    const offsetX = Math.max(-1, Math.min(1, (e.clientX - boxCenterX) / maxRange));
+    const offsetY = Math.max(-1, Math.min(1, (e.clientY - boxCenterY) / maxRange));
+
+    const isInside = e.clientX >= rect.left && e.clientX <= rect.right &&
+                     e.clientY >= rect.top && e.clientY <= rect.bottom;
+
+    updateKeyringEffect(offsetX, offsetY, isInside ? 13 : 18);
+});
+
+// 모바일 기울기 이벤트 (시각 효과 + 물리 엔진 중력 단일 제어)
+window.addEventListener('deviceorientation', (event) => {
+    if (sensorCount < STABILIZE_THRESHOLD) {
+        sensorCount++;
+        return;
+    }
+
+    const rawGamma = event.gamma || 0; // 좌우 기울기 (-90 ~ 90)
+    const rawBeta = event.beta || 0;   // 앞뒤 기울기 (-180 ~ 180)
+    const screenAngle = getScreenAngle();
+    const baseTilt = 45;
+
+    let tiltX = rawGamma;
+    let tiltY = rawBeta - baseTilt;
+
+    if (screenAngle === 90) {
+        tiltX = rawBeta;
+        tiltY = -rawGamma - baseTilt;
+    } else if (screenAngle === -90 || screenAngle === 270) {
+        tiltX = -rawBeta;
+        tiltY = rawGamma - baseTilt;
+    }
+
+    tiltX = Math.max(-30, Math.min(30, tiltX));
+    tiltY = Math.max(-30, Math.min(30, tiltY));
+
+    const offsetX = tiltX / 30;
+    const offsetY = tiltY / 30;
+
+    // 시각 효과 업데이트
+    updateKeyringEffect(offsetX, offsetY, 15);
+
+    // 물리 엔진 중력 업데이트
+    if (typeof engine !== 'undefined' && engine) {
+        engine.world.gravity.x = offsetX;
+        engine.world.gravity.y = Math.max(0.2, offsetY + 0.5); // 기본 아래쪽 중력 유지
+    }
+});
+
+// 앱 전환 복귀 시 센서 재안정화
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+        sensorCount = 0;
+    }
 });
 
 function handleImagePaste(event) {
