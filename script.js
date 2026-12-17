@@ -768,7 +768,7 @@ window.addEventListener('deviceorientation', (event) => {
     const rawGamma = event.gamma || 0; // 좌우 기울기 (-90 ~ 90)
     const rawBeta = event.beta || 0;   // 앞뒤 기울기 (-180 ~ 180)
     const screenAngle = getScreenAngle();
-    const baseTilt = 45;
+    const baseTilt = 60;
 
     let tiltX = rawGamma;
     let tiltY = rawBeta - baseTilt;
@@ -781,19 +781,20 @@ window.addEventListener('deviceorientation', (event) => {
         tiltY = rawGamma - baseTilt;
     }
 
-    tiltX = Math.max(-30, Math.min(30, tiltX));
-    tiltY = Math.max(-30, Math.min(30, tiltY));
+    const maxTiltAngle = 12;
+    tiltX = Math.max(-maxTiltAngle, Math.min(maxTiltAngle, tiltX));
+    tiltY = Math.max(-maxTiltAngle, Math.min(maxTiltAngle, tiltY));
 
-    const offsetX = tiltX / 30;
-    const offsetY = tiltY / 30;
+    const offsetX = tiltX / maxTiltAngle; // -1 ~ 1
+    const offsetY = tiltY / maxTiltAngle; // -1 ~ 1
 
     // 시각 효과 업데이트
     updateKeyringEffect(offsetX, offsetY, 15);
 
     // 물리 엔진 중력 업데이트
     if (typeof engine !== 'undefined' && engine) {
-        engine.world.gravity.x = offsetX;
-        engine.world.gravity.y = Math.max(0.2, offsetY + 0.5); // 기본 아래쪽 중력 유지
+        engine.world.gravity.x = offsetX * 1.2;
+        engine.world.gravity.y = Math.max(0.2, 0.8 + (offsetY * 0.6)); // 기본 아래쪽 중력 유지
     }
 });
 
